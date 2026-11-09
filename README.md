@@ -110,7 +110,7 @@ and [importing resources](https://pages.nist.gov/dioptra/how-to/import-content/i
          - --wait-for
          - <deployment>-redis:6379
          - --wait-for
-         - <deployment>-minio:9001
+         - <deployment>-rustfs:9000   # <deployment>-minio:9001 on templates before 2026-11-04
          - --wait-for
          - <deployment>-db:5432
          - --wait-for

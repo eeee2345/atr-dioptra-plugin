@@ -64,6 +64,18 @@ cp "${REPO_ROOT}"/examples/sample_manifests/* "${DATA_DIR}/atr-manifests/"
 
 OVERRIDE="${DEPLOY_DIR}/docker-compose.override.yml"
 SERVICE="${SLUG}-atr-worker"
+
+# Object storage the worker waits for: Dioptra replaced MinIO with RustFS on
+# 2026-11-04 (usnistgov/dioptra 3e21d90). Read it from the deployment rather
+# than assume one, so both older and newer templates work.
+if grep -q "^  ${SLUG}-rustfs:" "${DEPLOY_DIR}/docker-compose.yml"; then
+  STORAGE="${SLUG}-rustfs:9000"
+elif grep -q "^  ${SLUG}-minio:" "${DEPLOY_DIR}/docker-compose.yml"; then
+  STORAGE="${SLUG}-minio:9001"
+else
+  echo "error: no ${SLUG}-rustfs or ${SLUG}-minio service in ${DEPLOY_DIR}/docker-compose.yml" >&2
+  exit 1
+fi
 if [[ -f "${OVERRIDE}" ]] && ! grep -q "${SERVICE}:" "${OVERRIDE}"; then
   echo "error: ${OVERRIDE} exists; add the ${SERVICE} service from README by hand" >&2
   exit 1
@@ -92,7 +104,7 @@ services:
       - --wait-for
       - ${SLUG}-redis:6379
       - --wait-for
-      - ${SLUG}-minio:9001
+      - ${STORAGE}
       - --wait-for
       - ${SLUG}-db:5432
       - --wait-for
