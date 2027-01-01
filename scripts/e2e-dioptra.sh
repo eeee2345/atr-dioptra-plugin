@@ -82,6 +82,13 @@ if [[ -f "${OVERRIDE}" ]] && ! grep -q "${SERVICE}:" "${OVERRIDE}"; then
   echo "error: ${OVERRIDE} exists; add the ${SERVICE} service from README by hand" >&2
   exit 1
 fi
+# Dioptra 1.2.4 workers also read envs/tls.env (public host and TLS policy)
+# and the database URI; mirror the stock pytorch-cpu service. Older templates
+# have no tls.env, so it is listed only when present.
+TLS_ENV_LINE=""
+if [[ -f "${DEPLOY_DIR}/envs/tls.env" ]]; then
+  TLS_ENV_LINE="      - ./envs/tls.env"
+fi
 if [[ ! -f "${OVERRIDE}" ]]; then
   echo "== writing ${OVERRIDE}"
   cat > "${OVERRIDE}" <<EOF
@@ -100,6 +107,7 @@ services:
     environment:
       AWS_ACCESS_KEY_ID: \${WORKER_AWS_ACCESS_KEY_ID}
       AWS_SECRET_ACCESS_KEY: \${WORKER_AWS_SECRET_ACCESS_KEY}
+      DIOPTRA_RESTAPI_DATABASE_URI: \${DIOPTRA_RESTAPI_DATABASE_URI}
       DIOPTRA_WORKER_USERNAME: \${DIOPTRA_WORKER_USERNAME}
       DIOPTRA_WORKER_PASSWORD: \${DIOPTRA_WORKER_PASSWORD}
     command:
@@ -116,6 +124,7 @@ services:
       - ${ATR_QUEUE}
     env_file:
       - ./envs/ca-certificates.env
+${TLS_ENV_LINE}
       - ./envs/${SLUG}-worker.env
       - ./envs/${SLUG}-worker-cpu.env
     networks:
