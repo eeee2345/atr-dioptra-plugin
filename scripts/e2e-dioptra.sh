@@ -17,7 +17,9 @@
 # Environment:
 #   DIOPTRA_USERNAME / DIOPTRA_PASSWORD  account used for the API calls; created
 #                                        if it does not exist (test deployments)
-#   DIOPTRA_URL       API base URL (default: http://localhost)
+#   DIOPTRA_URL       API base URL (default: https://localhost; Dioptra 1.2.4+
+#                     serves HTTPS only, with a locally generated CA that is
+#                     trusted from the deployment's ssl/ca-certificates)
 #   ATR_WORKER_IMAGE  image tag to build (default: atr-dioptra-worker:<container_tag>)
 #   ATR_QUEUE         queue the ATR worker serves (default: atr-scanner)
 #   PYTHON            python with `requests` installed (default: python3)
@@ -128,11 +130,22 @@ fi
 echo "== starting ${SERVICE}"
 (cd "${DEPLOY_DIR}" && docker compose up -d "${SERVICE}")
 
+# Dioptra 1.2.4 generates its own CA for the HTTPS front end. Trust exactly
+# that CA (not the system store) for the API calls below.
+DIOPTRA_URL="${DIOPTRA_URL:-https://localhost}"
+LOCAL_CA="${DEPLOY_DIR}/ssl/ca-certificates/dioptra-local-ca.crt"
+CURL_CA=()
+if [[ -f "${LOCAL_CA}" ]]; then
+  export REQUESTS_CA_BUNDLE="${LOCAL_CA}"
+  CURL_CA=(--cacert "${LOCAL_CA}")
+fi
+export DIOPTRA_URL
+
 echo "== waiting for the REST API"
 api_answers() {
   # Unauthenticated requests get 401: any non-5xx answer means the API is up.
   local code
-  code="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "${DIOPTRA_URL:-http://localhost}/api/v1/groups/")"
+  code="$(curl -s ${CURL_CA[@]+"${CURL_CA[@]}"} --max-time 10 -o /dev/null -w '%{http_code}' "${DIOPTRA_URL}/api/v1/groups/")"
   [[ "${code}" != "000" && "${code}" -lt 500 ]]
 }
 for attempt in $(seq 1 60); do
