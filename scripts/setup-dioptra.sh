@@ -4,14 +4,10 @@
 # Follows https://pages.nist.gov/dioptra/how-to/setup-dioptra/prepare-deployment.html
 # (Method 3: defaults plus a few overrides). Used by CI and for local checks.
 #
-# One deviation, needed for any fresh deployment as of 2026-10-16: the template
-# references minio/minio and minio/mc, which are no longer published (Docker
-# Hub answers 404, dl.min.io 410). Stand-in images are built from
-# ci/minio/Dockerfile and substituted for those two references only; every
-# Dioptra image and all other services come from the template unchanged. The
-# mc stand-in also waits for MinIO before the template's first `mc alias set`,
-# which otherwise races MinIO's startup. Set USE_MINIO_SHIM=0 to use the
-# template's references as they are.
+# Dioptra 1.2.4 (2026-11) replaced MinIO with RustFS and now requires a
+# concrete nginx server name, so no image stand-ins are needed any more and
+# the server name is localhost. USE_MINIO_SHIM=1 keeps the old MinIO
+# stand-ins (ci/minio/Dockerfile) for templates older than 1.2.4.
 #
 # Usage:
 #   scripts/setup-dioptra.sh <deployments-parent-dir> [data-dir]
@@ -21,7 +17,7 @@
 #   DIOPTRA_TEMPLATE    template source (default: https://github.com/usnistgov/dioptra)
 #   DEPLOYMENT_NAME     deployment name; its slug prefixes every service (default: atr-e2e)
 #   PYTHON              python >= 3.11 with cruft installed (default: python3)
-#   USE_MINIO_SHIM      1 (default) or 0, see above
+#   USE_MINIO_SHIM      0 (default) or 1 for templates older than 1.2.4, see above
 set -euo pipefail
 
 PARENT_DIR="${1:?usage: setup-dioptra.sh <deployments-parent-dir> [data-dir]}"
@@ -30,7 +26,7 @@ DIOPTRA_REF="${DIOPTRA_REF:-main}"
 DIOPTRA_TEMPLATE="${DIOPTRA_TEMPLATE:-https://github.com/usnistgov/dioptra}"
 DEPLOYMENT_NAME="${DEPLOYMENT_NAME:-atr-e2e}"
 PYTHON="${PYTHON:-python3}"
-USE_MINIO_SHIM="${USE_MINIO_SHIM:-1}"
+USE_MINIO_SHIM="${USE_MINIO_SHIM:-0}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 mkdir -p "${PARENT_DIR}" "${DATA_DIR}"
@@ -50,7 +46,7 @@ import json, sys
 name, data_dir, use_shim = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 context = {
     "deployment_name": name,
-    "nginx_server_name": "_",
+    "nginx_server_name": "localhost",
     "nginx_expose_ports_on_localhost_only": "True",
     # The ATR worker is added by e2e-dioptra.sh; one stock worker is kept as
     # a baseline that the deployment itself works.
