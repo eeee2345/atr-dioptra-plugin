@@ -250,16 +250,21 @@ def _as_rows(contents: Any) -> list[dict[str, Any]]:
     return rows
 
 
+def _artifact_location(artifact: dict[str, Any]) -> str:
+    # Dioptra 1.2.4 renamed artifactUri to artifactPath (usnistgov/dioptra 54b8b4e).
+    return artifact.get("artifactPath") or artifact["artifactUri"]
+
+
 def _collect_results(api: DioptraApi, job_id: int) -> dict[str, Any]:
     metrics = {m["name"]: m["value"] for m in api.get(f"/jobs/{job_id}/metrics")}
     artifacts = [a for a in api.list_all("/artifacts/") if _job_id_of(a) == job_id]
-    by_file = {Path(a["artifactUri"]).name: a for a in artifacts}
+    by_file = {Path(_artifact_location(a)).name: a for a in artifacts}
     hits_json = by_file.get("atr_hits.json")
     rows = _as_rows(api.get(f"/artifacts/{hits_json['id']}/contents")) if hits_json else None
     return {
         "metrics": metrics,
         "artifacts": [
-            {"id": a["id"], "uri": a["artifactUri"], "file_size": a.get("fileSize")}
+            {"id": a["id"], "uri": _artifact_location(a), "file_size": a.get("fileSize")}
             for a in artifacts
         ],
         "artifact_files": sorted(by_file),
